@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toMapEmbedUrl } from '@/lib/map-embed';
 
 const optionalUrl = z
   .string()
@@ -12,7 +13,21 @@ export const settingsSchema = z.object({
   instagram_url: optionalUrl,
   tiktok_url: optionalUrl,
   whatsapp_number: z.string().max(500).default(''),
-  map_embed_url: z.string().max(500).default(''),
+  // Accepts a Google Maps embed URL or Google's pasted <iframe> snippet;
+  // stored as the bare embed URL.
+  map_embed_url: z
+    .string()
+    .max(2000)
+    .default('')
+    .transform((value, ctx) => {
+      if (value.trim() === '') return '';
+      const url = toMapEmbedUrl(value);
+      if (!url) {
+        ctx.addIssue({ code: 'custom', message: 'Paste a Google Maps embed link (Share → Embed a map).' });
+        return z.NEVER;
+      }
+      return url;
+    }),
 });
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
