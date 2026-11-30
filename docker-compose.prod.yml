@@ -52,7 +52,8 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
       MINIO_BUCKET: "aarambha-uploads"
       MINIO_USE_SSL: "false"
-      MINIO_PUBLIC_URL: "http://beta.aarambha.school:5554"
+      MINIO_PUBLIC_URL: "https://beta.aarambha.school"
+      COOKIE_SECURE: "true"
       JWT_SECRET: ${JWT_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}

@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
         hostname: 'aarambha.school',
       },
       {
+        protocol: 'https',
+        hostname: 'beta.aarambha.school',
+      },
+      {
         protocol: 'http',
         hostname: 'beta.aarambha.school',
         port: '5554',
