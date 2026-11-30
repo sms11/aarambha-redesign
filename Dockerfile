@@ -17,8 +17,12 @@ COPY . .
 # Generate Prisma client
 RUN npx prisma generate
 
+# NEXT_PUBLIC_* values are inlined into the client bundle at build time,
+# so the site key must be passed as a build arg (setting it at runtime has no effect).
+ARG NEXT_PUBLIC_RECAPTCHA_SITE_KEY=""
+ENV NEXT_PUBLIC_RECAPTCHA_SITE_KEY=$NEXT_PUBLIC_RECAPTCHA_SITE_KEY
+
 # Build the application
-ENV NEXT_PUBLIC_RECAPTCHA_SITE_KEY=""
 RUN npm run build
 
 # Production image

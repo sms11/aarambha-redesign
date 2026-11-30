@@ -1,3 +1,6 @@
+# All ports are bound to 127.0.0.1: public traffic goes through nginx
+# (https://beta.aarambha.school), and Postgres / the MinIO console are only
+# reachable over an SSH tunnel.
 services:
   postgres:
     image: postgres:16-alpine
@@ -8,7 +11,7 @@ services:
       POSTGRES_USER: aarambha_user
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "5552:5432"
+      - "127.0.0.1:5552:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,8 +29,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
     ports:
-      - "5554:9000"
-      - "5553:9001"
+      - "127.0.0.1:5554:9000"
+      - "127.0.0.1:5553:9001"
     volumes:
       - miniodata:/data
     healthcheck:
@@ -40,10 +43,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
     container_name: aarambha-app
     restart: always
     ports:
-      - "5555:3000"
+      - "127.0.0.1:5555:3000"
     environment:
       DATABASE_URL: "postgresql://aarambha_user:${DB_PASSWORD}@postgres:5432/aarambha"
       MINIO_ENDPOINT: "minio"
@@ -63,6 +68,25 @@ services:
       postgres:
         condition: service_healthy
       minio:
+        condition: service_healthy
+
+  # One-off Prisma CLI runner. The production image only ships the Prisma
+  # runtime, so migrations run from the builder stage, which has the full CLI.
+  #   docker compose -f docker-compose.prod.yml run --rm migrate
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+      # Same build arg as the app so the builder stage is reused from cache.
+      args:
+        NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: "postgresql://aarambha_user:${DB_PASSWORD}@postgres:5432/aarambha"
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
         condition: service_healthy
 
 volumes:
