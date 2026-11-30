@@ -7,7 +7,7 @@ import { contactInfoSchema } from '@/lib/validations/contact-info';
 import { requireAuth } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { verifyRecaptcha } from '@/lib/recaptcha';
-import { headers } from 'next/headers';
+import { getClientIp } from '@/lib/client-ip';
 
 const contactSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
@@ -17,8 +17,7 @@ const contactSchema = z.object({
 });
 
 export async function submitContactForm(formData: FormData) {
-  const h = await headers();
-  const ip = h.get('x-forwarded-for')?.split(',')[0] ?? 'unknown';
+  const ip = await getClientIp();
   if (!checkRateLimit(`contact-form:${ip}`)) {
     return { success: false, error: 'Too many submissions. Please try again in a minute.' };
   }

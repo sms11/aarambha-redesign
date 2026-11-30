@@ -82,7 +82,11 @@ fi
 set -a; source .env; set +a
 docker exec aarambha-minio mc alias set local http://localhost:9000 "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY" > /dev/null
 docker exec aarambha-minio mc mb --ignore-existing local/aarambha-uploads > /dev/null
-docker exec aarambha-minio mc anonymous set download local/aarambha-uploads > /dev/null
+# Public read of individual objects only. The built-in "download" policy also
+# grants s3:ListBucket, which lets anyone enumerate every uploaded file.
+docker exec -i aarambha-minio sh -c 'cat > /tmp/public-read.json && mc anonymous set-json /tmp/public-read.json local/aarambha-uploads > /dev/null' << 'EOF'
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::aarambha-uploads/*"]}]}
+EOF
 echo "✓ MinIO bucket ready"
 
 # ─── 6. Swap in the new app ──────────────────────────────────────────────────

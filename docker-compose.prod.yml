@@ -64,6 +64,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
       RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY}
+      RECAPTCHA_ALLOWED_HOSTNAMES: "beta.aarambha.school"
     depends_on:
       postgres:
         condition: service_healthy
