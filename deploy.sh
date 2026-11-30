@@ -7,6 +7,7 @@
 #
 # Secrets live in .env (never committed). See DEPLOYMENT_DOCS/HOW_TO_RUN.md.
 set -euo pipefail
+umask 077   # .env and DB dumps contain secrets: owner-only
 
 COMPOSE="docker compose -f docker-compose.prod.yml"
 SEED=false
