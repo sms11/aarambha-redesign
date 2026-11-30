@@ -1,24 +1,81 @@
-# Deployment Plan
+# Deployment
 
-## Detected Services
-- **aarambha-redesign** — Frontend (SSR), Next.js 16, React 19, Tailwind CSS v4, Framer Motion
+## Where it runs
 
-## Recommended Platforms
+| | |
+|---|---|
+| **URL** | https://beta.aarambha.school (admin: `/admin/login`) |
+| **Server** | `202.51.70.240` — Ubuntu, CCNepal (Kathmandu). Shared with other projects (NBA, absecure, brilliantcas). |
+| **Login** | `ssh ubuntu@202.51.70.240` |
+| **Code on server** | `/home/ubuntu/aarambha-redesign` (git checkout of this repo) |
+| **DNS** | GoDaddy: `beta` A record → `202.51.70.240` |
+| **TLS** | Let's Encrypt via certbot (auto-renews) |
+| **Backups** | `~/aarambha-backups/` on the server (DB dump on every `deploy.sh` run) |
 
-| Service | Platform | Reason | Free Tier Limits |
-|---------|----------|--------|-----------------|
-| aarambha-redesign | Vercel | Next.js creator's platform; zero-config SSR, edge functions, image optimization, automatic preview deploys | 100GB bandwidth/month, 100 deployments/day, serverless function limits |
+The old Vercel deployment (`aarambha-redesign.vercel.app`) predates the database
+and admin panel and is no longer maintained.
 
-## Free Tier Warnings
+## Architecture
 
-- **Vercel**: Free tier ("Hobby") is limited to non-commercial, personal projects. 100GB bandwidth/month. Serverless functions have 10s execution limit. Image optimization limited to 1000 source images/month.
+```
+Internet ─► nginx :443 (beta.aarambha.school)
+              ├─ /                   ─► 127.0.0.1:5555  aarambha-app   (Next.js)
+              └─ /aarambha-uploads/  ─► 127.0.0.1:5554  aarambha-minio (public image bucket)
 
-## Deployment Order
-1. Frontend → Vercel (single service, no dependencies)
+aarambha-app ─► aarambha-db (Postgres 16) and aarambha-minio over the compose network
+```
 
-## Required Accounts
-- **Vercel** — Sign up at vercel.com (GitHub login recommended)
-- **GitHub** — Repository must be on GitHub for Vercel auto-deploy
+All container ports are bound to `127.0.0.1`. Nothing except nginx is reachable
+from the internet. nginx config: `/etc/nginx/sites-available/aarambha.conf`
+(the server also has `nba.conf` and a default-deny vhost — don't touch those).
 
-## Environment Variable Wiring
-No cross-service wiring needed — this is a single frontend service with no backend dependencies.
+## Deploying a change
+
+```bash
+ssh ubuntu@202.51.70.240
+cd ~/aarambha-redesign
+git pull
+./deploy.sh
+```
+
+`deploy.sh` builds the image while the old app keeps serving, backs up the
+database, runs `prisma migrate deploy`, ensures the MinIO bucket, then swaps
+the app container.
+
+> ⚠️ `./deploy.sh --seed` runs `prisma/seed.ts`, which **deletes all content and
+> form submissions** before re-seeding. Only use it on a brand-new install.
+
+### Rollback
+
+```bash
+docker images aarambha-redesign-app        # find a previous tag / image id
+docker tag <image> aarambha-redesign-app:latest
+docker compose -f docker-compose.prod.yml up -d app
+# Database: pg_restore --clean from ~/aarambha-backups/db-*.dump if a migration must be undone
+```
+
+### Migrations only
+
+The production image ships only the Prisma runtime, so migrations run from the
+builder stage:
+
+```bash
+docker compose -f docker-compose.prod.yml --profile tools run --rm migrate
+```
+
+## Admin access to internal services (SSH tunnel)
+
+```bash
+ssh -L 5552:127.0.0.1:5552 -L 5553:127.0.0.1:5553 ubuntu@202.51.70.240
+# Postgres:       localhost:5552  (user aarambha_user, DB aarambha)
+# MinIO console:  http://localhost:5553
+```
+
+## First-time setup on a new server
+
+1. Install Docker + Compose plugin, nginx, certbot.
+2. `git clone https://github.com/sms11/aarambha-redesign.git && cd aarambha-redesign`
+3. `./deploy.sh` → creates `.env` with random passwords; fill in the reCAPTCHA keys
+   (site registered for `beta.aarambha.school`), then run `./deploy.sh --seed`.
+4. Add the nginx vhost (see `/etc/nginx/sites-available/aarambha.conf` on the
+   current server), then `sudo certbot --nginx -d beta.aarambha.school --redirect`.
