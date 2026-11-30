@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getAllSettings, updateSettings } from '@/lib/actions/settings';
+import { toMapEmbedUrl } from '@/lib/map-embed';
 
 export default function SettingsPage() {
   const [values, setValues] = useState<Record<string, string>>({
@@ -200,14 +201,14 @@ export default function SettingsPage() {
                 />
                 {errors.map_embed_url && <p className="mt-1 text-xs text-red-600">{errors.map_embed_url[0]}</p>}
                 <p className="mt-1 text-xs text-gray-400">
-                  Go to Google Maps → Share → Embed → Copy the src URL from the iframe
+                  Go to Google Maps → Share → Embed a map → Copy HTML, and paste it here
                 </p>
 
                 {/* Map Preview */}
-                {values.map_embed_url && (
+                {toMapEmbedUrl(values.map_embed_url) && (
                   <div className="mt-3 overflow-hidden rounded-xl border border-gray-200">
                     <iframe
-                      src={values.map_embed_url}
+                      src={toMapEmbedUrl(values.map_embed_url) ?? undefined}
                       width="100%"
                       height="200"
                       style={{ border: 0 }}

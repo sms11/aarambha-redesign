@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { requireAuth } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { verifyRecaptcha } from '@/lib/recaptcha';
-import { headers } from 'next/headers';
+import { getClientIp } from '@/lib/client-ip';
 
 const enquirySchema = z.object({
   studentName: z.string().min(1, 'Student name is required').max(100),
@@ -21,8 +21,7 @@ const enquirySchema = z.object({
 });
 
 export async function submitEnquiry(formData: FormData) {
-  const h = await headers();
-  const ip = h.get('x-forwarded-for')?.split(',')[0] ?? 'unknown';
+  const ip = await getClientIp();
   if (!checkRateLimit(`admission-form:${ip}`)) {
     return { success: false, error: 'Too many submissions. Please try again in a minute.' };
   }

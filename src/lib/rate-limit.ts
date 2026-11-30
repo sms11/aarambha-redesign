@@ -5,19 +5,23 @@
  */
 const requests = new Map<string, { count: number; resetTime: number }>();
 
-const WINDOW_MS = 60 * 1000; // 1 minute
-const MAX_REQUESTS = 5; // 5 submissions per minute per IP+action
+interface RateLimitOptions {
+  max: number;
+  windowMs: number;
+}
 
-export function checkRateLimit(key: string): boolean {
+const DEFAULT_LIMIT: RateLimitOptions = { max: 5, windowMs: 60 * 1000 }; // 5 per minute
+
+export function checkRateLimit(key: string, { max, windowMs }: RateLimitOptions = DEFAULT_LIMIT): boolean {
   const now = Date.now();
   const entry = requests.get(key);
 
   if (!entry || now > entry.resetTime) {
-    requests.set(key, { count: 1, resetTime: now + WINDOW_MS });
+    requests.set(key, { count: 1, resetTime: now + windowMs });
     return true;
   }
 
-  if (entry.count >= MAX_REQUESTS) {
+  if (entry.count >= max) {
     return false;
   }
 
